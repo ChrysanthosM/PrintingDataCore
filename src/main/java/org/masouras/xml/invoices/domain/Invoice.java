@@ -12,7 +12,7 @@ public class Invoice {
     private Header header;
 
     @JacksonXmlProperty(localName = "items")
-    private Items items;
+    private InvoiceItems invoiceItems;
 
     @JacksonXmlProperty(localName = "footer")
     private Footer footer;
