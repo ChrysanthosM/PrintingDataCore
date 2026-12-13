@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
 import org.masouras.control.converter.XmlConverterService;
+import org.masouras.model.maria.schema.jpa.control.xml.XmlBatchList;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -25,6 +26,21 @@ public class BatchControlService {
         String xml = new String(fromXmlByteArray, StandardCharsets.UTF_8);
         return getBatchList(xml, batchType, batchItemsExtractor);
     }
+
+    public List<?> getBatchList(byte[] fromXmlByteArray, Class<? extends XmlBatchList<?>> batchType) {
+        Validate.isTrue(ArrayUtils.isNotEmpty(fromXmlByteArray), "fromXmlByteArray is null");
+        Validate.notNull(batchType, "batchType must not be null");
+        String xml = new String(fromXmlByteArray, StandardCharsets.UTF_8);
+        try {
+            XmlBatchList<?> batch = xmlConverterService.fromXml(xml, batchType);
+            List<?> batchItems = batch.xmlList();
+            return batchItems == null ? Collections.emptyList() : batchItems;
+        } catch (JsonProcessingException e) {
+            log.error("getBatchList failed with message: {}", e.getMessage(), e);
+            return Collections.emptyList();
+        }
+    }
+
     public <TBatch, T> List<T> getBatchList(String fromXmlString, Class<TBatch> batchType,
                                             Function<TBatch, List<T>> batchItemsExtractor) {
         Validate.notBlank(fromXmlString);

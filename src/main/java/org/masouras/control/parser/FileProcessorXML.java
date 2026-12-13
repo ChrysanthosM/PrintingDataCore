@@ -13,9 +13,8 @@ import org.masouras.control.service.XslTemplateService;
 import org.masouras.domain.FileProcessorResult;
 import org.masouras.model.maria.schema.jpa.control.entity.adapter.projection.PrintingLetterSetUpProjectionImplementor;
 import org.masouras.model.maria.schema.jpa.control.entity.enums.*;
+import org.masouras.model.maria.schema.jpa.control.xml.XmlBatchList;
 import org.masouras.control.service.BatchControlService;
-import org.masouras.xml.invoices.domain.Invoice;
-import org.masouras.xml.invoices.domain.Invoices;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -71,18 +70,27 @@ public non-sealed class FileProcessorXML implements FileProcessor {
     }
 
     private @NonNull FileProcessorResult getPdfResultListForValidatedContentBatch(List<PrintingLetterSetUpProjectionImplementor> implementorList, byte[] validatedContent) {
-        List<Invoice> invoicesList = batchControlService.getBatchList(validatedContent, Invoices.class, Invoices::getInvoice);
-        if (CollectionUtils.isEmpty(invoicesList)) return FileProcessorResult.error("No invoices found in validatedContent");
+        record BatchItem(List<PrintingLetterSetUpProjectionImplementor> implementors, Object value) {}
+        List<Class<? extends XmlBatchList<?>>> xmlListTypes = implementorList.stream()
+                .flatMap(implementor -> implementor.getXslType().getXmlList().stream()).distinct().toList();
+        List<BatchItem> batchItems = xmlListTypes.stream()
+                .flatMap(xmlListType -> {
+                    List<PrintingLetterSetUpProjectionImplementor> matchingImplementors = implementorList.stream()
+                            .filter(implementor -> implementor.getXslType().getXmlList().contains(xmlListType))
+                            .toList();
+                    return batchControlService.getBatchList(validatedContent, xmlListType).stream().map(item -> new BatchItem(matchingImplementors, item));
+                }).toList();
+        if (CollectionUtils.isEmpty(batchItems)) return FileProcessorResult.error("No batch items found in validatedContent");
 
         try (ExecutorService executor = Executors.newFixedThreadPool(threadPoolSize)) {
-            List<CompletableFuture<List<byte[]>>> futures = invoicesList.stream()
-                    .map(invoice -> CompletableFuture.supplyAsync(() ->
+            List<CompletableFuture<List<byte[]>>> futures = batchItems.stream()
+                    .map(batchItem -> CompletableFuture.supplyAsync(() ->
                                     getPdfResultListForValidatedContentMain(
-                                            implementorList,
-                                            xmlSerializerService.toXmlBytes(invoice)
+                                            batchItem.implementors(),
+                                            xmlSerializerService.toXmlBytes(batchItem.value())
                                     ), executor)
                             .exceptionally(ex -> {
-                                log.error("Error processing invoice in batch: {}", ex.getMessage(), ex);
+                                log.error("Error processing XML item in batch: {}", ex.getMessage(), ex);
                                 return List.of();
                             })
                     )
