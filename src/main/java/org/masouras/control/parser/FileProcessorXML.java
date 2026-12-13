@@ -13,8 +13,9 @@ import org.masouras.control.service.XslTemplateService;
 import org.masouras.domain.FileProcessorResult;
 import org.masouras.model.maria.schema.jpa.control.entity.adapter.projection.PrintingLetterSetUpProjectionImplementor;
 import org.masouras.model.maria.schema.jpa.control.entity.enums.*;
-import org.masouras.xml.invoices.control.InvoicesControlService;
+import org.masouras.control.service.BatchControlService;
 import org.masouras.xml.invoices.domain.Invoice;
+import org.masouras.xml.invoices.domain.Invoices;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -36,7 +37,7 @@ public non-sealed class FileProcessorXML implements FileProcessor {
     private final PdfRendererService pdfRendererService;
     private final XslTemplateService xslTemplateService;
     private final XmlConverterService xmlSerializerService;
-    private final InvoicesControlService invoicesControlService;
+    private final BatchControlService batchControlService;
 
     @Override
     public FileExtensionType getFileExtensionType() {
@@ -70,7 +71,7 @@ public non-sealed class FileProcessorXML implements FileProcessor {
     }
 
     private @NonNull FileProcessorResult getPdfResultListForValidatedContentBatch(List<PrintingLetterSetUpProjectionImplementor> implementorList, byte[] validatedContent) {
-        List<Invoice> invoicesList = invoicesControlService.getInvoiceList(validatedContent);
+        List<Invoice> invoicesList = batchControlService.getBatchList(validatedContent, Invoices.class, Invoices::getInvoice);
         if (CollectionUtils.isEmpty(invoicesList)) return FileProcessorResult.error("No invoices found in validatedContent");
 
         try (ExecutorService executor = Executors.newFixedThreadPool(threadPoolSize)) {
