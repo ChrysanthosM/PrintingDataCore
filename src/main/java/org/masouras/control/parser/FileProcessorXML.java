@@ -78,7 +78,8 @@ public non-sealed class FileProcessorXML implements FileProcessor {
                     List<PrintingLetterSetUpProjectionImplementor> matchingImplementors = implementorList.stream()
                             .filter(implementor -> implementor.getXslType().getXmlList().contains(xmlListType))
                             .toList();
-                    return batchControlService.getBatchList(validatedContent, xmlListType).stream().map(item -> new BatchItem(matchingImplementors, item));
+                    return batchControlService.getBatchList(validatedContent, xmlListType)
+                            .stream().map(item -> new BatchItem(matchingImplementors, item));
                 }).toList();
         if (CollectionUtils.isEmpty(batchItems)) return FileProcessorResult.error("No batch items found in validatedContent");
 
